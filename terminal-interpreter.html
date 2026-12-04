@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PyScript 终端解释器</title>
+    <link rel="stylesheet" href="https://pyscript.net/releases/2024.1.1/core.css">
+    <script type="module" src="https://pyscript.net/releases/2024.1.1/core.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #4ec9b0;
+            margin-bottom: 10px;
+            font-size: 1.5em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #808080;
+            margin-bottom: 20px;
+            font-size: 0.9em;
+        }
+
+        #terminal {
+            flex: 1;
+            background: #0d0d0d;
+            border: 2px solid #4ec9b0;
+            border-radius: 8px;
+            padding: 15px;
+            overflow-y: auto;
+            min-height: 400px;
+            max-height: 70vh;
+        }
+
+        #output {
+            white-space: pre-wrap;
+            word-break: break-word;
+            line-height: 1.5;
+        }
+
+        .input-line {
+            display: flex;
+            align-items: center;
+            margin-top: 5px;
+        }
+
+        .prompt {
+            color: #4ec9b0;
+            margin-right: 8px;
+            white-space: nowrap;
+        }
+
+        #input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: #d4d4d4;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .output-line {
+            margin: 2px 0;
+        }
+
+        .error {
+            color: #f44747;
+        }
+
+        .success {
+            color: #4ec9b0;
+        }
+
+        .info {
+            color: #569cd6;
+        }
+
+        .warning {
+            color: #cca700;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background: #4ec9b0;
+            color: #1e1e1e;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background: #3aa890;
+        }
+
+        button.secondary {
+            background: #569cd6;
+        }
+
+        button.secondary:hover {
+            background: #4a8bc2;
+        }
+
+        button.danger {
+            background: #f44747;
+            color: white;
+        }
+
+        button.danger:hover {
+            background: #d43737;
+        }
+
+        .loading {
+            text-align: center;
+            color: #cca700;
+            padding: 20px;
+        }
+
+        .loading::after {
+            content: '...';
+            animation: dots 1.5s steps(4, end) infinite;
+        }
+
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60%, 100% { content: '...'; }
+        }
+
+        .history-item {
+            color: #808080;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <h1>🐍 PyScript 终端解释器</h1>
+    <p class="subtitle">在浏览器中运行 Python 代码 | 支持多行输入、历史记录、内置函数</p>
+
+    <div id="terminal">
+        <div id="output"></div>
+        <div class="input-line">
+            <span class="prompt">>>> </span>
+            <input type="text" id="input" autofocus autocomplete="off" />
+        </div>
+    </div>
+
+    <div class="controls">
+        <button onclick="runExample('hello')">Hello World</button>
+        <button onclick="runExample('math')">数学计算</button>
+        <button onclick="runExample('list')">列表操作</button>
+        <button onclick="runExample('fibonacci')">斐波那契</button>
+        <button class="secondary" onclick="showHelp()">帮助</button>
+        <button class="danger" onclick="clearTerminal()">清空</button>
+    </div>
+
+    <script type="py">
+        import sys
+        from pyscript import document, when, window
+
+        # 全局状态
+        history = []
+        history_index = -1
+        output_div = document.querySelector("#output")
+        input_el = document.querySelector("#input")
+        terminal = document.querySelector("#terminal")
+
+        # 内置变量和函数
+        namespace = {
+            '__name__': '__main__',
+            '__doc__': 'PyScript Terminal Interpreter',
+        }
+
+        def add_output(text, cls=""):
+            """添加输出到终端"""
+            line = document.createElement("div")
+            line.classList.add("output-line")
+            if cls:
+                line.classList.add(cls)
+            line.textContent = text
+            output_div.appendChild(line)
+            terminal.scrollTop = terminal.scrollHeight
+
+        def add_input_display(text):
+            """显示输入的历史记录"""
+            line = document.createElement("div")
+            line.classList.add("output-line")
+            line.innerHTML = f'<span class="prompt">>>> </span>{text}'
+            output_div.appendChild(line)
+
+        def execute_code(code):
+            """执行 Python 代码"""
+            if not code.strip():
+                return
+
+            # 添加到历史记录
+            history.append(code)
+            history_index = len(history)
+
+            # 显示输入
+            add_input_display(code)
+
+            # 捕获输出
+            old_stdout = sys.stdout
+            old_stderr = sys.stderr
+            
+            class TerminalWriter:
+                def __init__(self):
+                    self.content = []
+                
+                def write(self, text):
+                    self.content.append(text)
+                
+                def flush(self):
+                    pass
+            
+            stdout_writer = TerminalWriter()
+            stderr_writer = TerminalWriter()
+            
+            sys.stdout = stdout_writer
+            sys.stderr = stderr_writer
+
+            try:
+                # 尝试作为表达式求值
+                result = eval(code, namespace)
+                if result is not None:
+                    add_output(str(result), "success")
+            except SyntaxError:
+                # 作为语句执行
+                try:
+                    exec(code, namespace)
+                except Exception as e:
+                    stderr_writer.content.append(f"{type(e).__name__}: {e}")
+            except Exception as e:
+                stderr_writer.content.append(f"{type(e).__name__}: {e}")
+            finally:
+                sys.stdout = old_stdout
+                sys.stderr = old_stderr
+
+            # 显示输出
+            if stdout_writer.content:
+                add_output("".join(stdout_writer.content))
+            
+            # 显示错误
+            if stderr_writer.content:
+                add_output("".join(stderr_writer.content), "error")
+
+        @when("keydown", input_el)
+        def handle_keydown(event):
+            global history_index
+            
+            if event.key == "Enter":
+                code = input_el.value
+                execute_code(code)
+                input_el.value = ""
+            elif event.key == "ArrowUp":
+                event.preventDefault()
+                if history and history_index > 0:
+                    history_index -= 1
+                    input_el.value = history[history_index]
+            elif event.key == "ArrowDown":
+                event.preventDefault()
+                if history_index < len(history) - 1:
+                    history_index += 1
+                    input_el.value = history[history_index]
+                else:
+                    history_index = len(history)
+                    input_el.value = ""
+            elif event.key == "l" and event.ctrlKey:
+                event.preventDefault()
+                clear_output()
+
+        def clear_output():
+            """清空输出区域"""
+            while output_div.firstChild:
+                output_div.removeChild(output_div.firstChild)
+
+        def clear_terminal():
+            """清空终端（从 JS 调用）"""
+            clear_output()
+            add_output("终端已清空", "info")
+
+        def show_help():
+            """显示帮助信息"""
+            help_text = """
+可用命令:
+  - 任何有效的 Python 代码
+  - print() - 打印输出
+  - len(), range(), list() 等内置函数
+  - import 模块（部分支持）
+  
+快捷键:
+  - Enter: 执行代码
+  - ↑/↓: 浏览历史记录
+  - Ctrl+L: 清屏
+  
+示例:
+  - print("Hello, World!")
+  - [x**2 for x in range(10)]
+  - import math; math.pi
+            """.strip()
+            add_output(help_text, "info")
+
+        def run_example_hello():
+            execute_code('print("Hello, World!")')
+            execute_code('print("欢迎使用 PyScript 终端!")')
+
+        def run_example_math():
+            execute_code('import math')
+            execute_code('print(f"π = {math.pi:.6f}")')
+            execute_code('print(f"e = {math.e:.6f}")')
+            execute_code('print(f"√2 = {math.sqrt(2):.6f}")')
+
+        def run_example_list():
+            execute_code('numbers = [1, 2, 3, 4, 5]')
+            execute_code('squares = [x**2 for x in numbers]')
+            execute_code('print(f"原列表: {numbers}")')
+            execute_code('print(f"平方: {squares}")')
+
+        def run_example_fibonacci():
+            fib_code = '''
+def fibonacci(n):
+    """生成斐波那契数列"""
+    if n <= 0:
+        return []
+    elif n == 1:
+        return [0]
+    fib = [0, 1]
+    for i in range(2, n):
+        fib.append(fib[-1] + fib[-2])
+    return fib
+
+print(f"斐波那契数列 (前10项): {fibonacci(10)}")
+'''.strip()
+            execute_code(fib_code)
+
+        # 暴露函数给全局 JS
+        from pyscript import window
+        window.clearTerminal = clear_terminal
+        window.showHelp = show_help
+        window.runExample = lambda name: {
+            'hello': run_example_hello,
+            'math': run_example_math,
+            'list': run_example_list,
+            'fibonacci': run_example_fibonacci,
+        }.get(name, lambda: None)()
+
+        # 启动欢迎信息
+        add_output("PyScript 终端解释器已就绪!", "success")
+        add_output("输入 Python 代码并按 Enter 执行", "info")
+        add_output("输入 'help' 查看可用命令，或使用下方按钮运行示例", "info")
+        add_output("")
+    </script>
+</body>
+</html>

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PyScript 终端解释器 - 版本对比</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0d1117;
+            color: #c9d1d9;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+        }
+        h1 { color: #58a6ff; font-size: 2.5em; margin-bottom: 10px; text-align: center; }
+        .subtitle { color: #8b949e; margin-bottom: 40px; text-align: center; font-size: 1.1em; }
+        .versions-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 24px;
+            max-width: 800px;
+            width: 100%;
+        }
+        .version-card {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 12px;
+            padding: 32px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            text-decoration: none;
+            color: inherit;
+            display: block;
+        }
+        .version-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 24px rgba(88, 166, 255, 0.2);
+        }
+        .version-card.micropython:hover {
+            border-color: #f0883e;
+            box-shadow: 0 8px 24px rgba(240, 136, 62, 0.2);
+        }
+        .version-card.pyodide:hover {
+            border-color: #58a6ff;
+            box-shadow: 0 8px 24px rgba(88, 166, 255, 0.2);
+        }
+        .card-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+        .card-icon { font-size: 2em; }
+        .card-title { font-size: 1.5em; font-weight: bold; }
+        .micropython .card-title { color: #f0883e; }
+        .pyodide .card-title { color: #58a6ff; }
+        .card-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            font-weight: bold;
+            margin-bottom: 12px;
+        }
+        .micropython .card-badge { background: rgba(240, 136, 62, 0.2); color: #f0883e; }
+        .pyodide .card-badge { background: rgba(88, 166, 255, 0.2); color: #58a6ff; }
+        .card-desc { color: #8b949e; margin-bottom: 20px; line-height: 1.6; }
+        .card-features { list-style: none; }
+        .card-features li { padding: 6px 0; display: flex; align-items: center; gap: 8px; }
+        .card-features li::before { content: '✓'; color: #3fb950; font-weight: bold; }
+        .card-size {
+            margin-top: 16px; padding-top: 16px; border-top: 1px solid #30363d;
+            display: flex; justify-content: space-between; color: #8b949e; font-size: 0.9em;
+        }
+        .size-value { color: #c9d1d9; font-weight: bold; }
+        .comparison-table { max-width: 800px; width: 100%; margin-top: 60px; overflow-x: auto; }
+        .comparison-table h2 { color: #58a6ff; margin-bottom: 20px; text-align: center; }
+        table { width: 100%; border-collapse: collapse; background: #161b22; border-radius: 8px; overflow: hidden; }
+        th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #30363d; }
+        th { background: #1c2128; color: #58a6ff; font-weight: bold; }
+        td { color: #c9d1d9; }
+        tr:hover { background: #1c2128; }
+        .highlight { color: #3fb950; font-weight: bold; }
+        .warn { color: #f0883e; }
+    </style>
+</head>
+<body>
+    <h1>🐍 Python 浏览器终端</h1>
+    <p class="subtitle">两种运行时引擎的对比</p>
+
+    <div class="versions-grid">
+        <!-- MicroPython -->
+        <a href="terminal-micropython.html" class="version-card micropython">
+            <div class="card-header">
+                <span class="card-icon">🔥</span>
+                <span class="card-title">MicroPython</span>
+            </div>
+            <span class="card-badge">轻量极速</span>
+            <p class="card-desc">
+                Python 3 的超轻量实现，专为微控制器和受限环境设计。启动快，体积极小。
+            </p>
+            <ul class="card-features">
+                <li>启动速度最快</li>
+                <li>体积极小 (~2MB)</li>
+                <li>支持基础 Python 语法</li>
+                <li>适合简单脚本</li>
+                <li>无标准库/科学计算</li>
+            </ul>
+            <div class="card-size">
+                <span>加载体积</span>
+                <span class="size-value">~2 MB</span>
+            </div>
+        </a>
+
+        <!-- Pyodide -->
+        <a href="terminal-pyscript2024.html" class="version-card pyodide">
+            <div class="card-header">
+                <span class="card-icon">⚡</span>
+                <span class="card-title">Pyodide</span>
+            </div>
+            <span class="card-badge">完整运行时</span>
+            <p class="card-desc">
+                基于 CPython 的完整 Python 3.12 WASM 编译，支持 numpy/pandas/matplotlib 等科学计算库。
+            </p>
+            <ul class="card-features">
+                <li>完整 Python 3.12 运行时</li>
+                <li>支持科学计算库</li>
+                <li>适合数据分析和教学</li>
+                <li>社区资源丰富</li>
+                <li>体积中等 (~10MB)</li>
+            </ul>
+            <div class="card-size">
+                <span>加载体积</span>
+                <span class="size-value">~10 MB</span>
+            </div>
+        </a>
+    </div>
+
+    <!-- 对比表格 -->
+    <div class="comparison-table">
+        <h2>📊 详细对比</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>特性</th>
+                    <th>🔥 MicroPython</th>
+                    <th>⚡ Pyodide</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>启动速度</td>
+                    <td class="highlight">极快 (&lt; 1s)</td>
+                    <td>中等 (3-8s)</td>
+                </tr>
+                <tr>
+                    <td>加载体积</td>
+                    <td class="highlight">~2 MB</td>
+                    <td class="warn">~10 MB</td>
+                </tr>
+                <tr>
+                    <td>标准库</td>
+                    <td class="warn">部分支持</td>
+                    <td class="highlight">完整支持</td>
+                </tr>
+                <tr>
+                    <td>numpy/pandas</td>
+                    <td class="warn">✗ 不支持</td>
+                    <td class="highlight">✓ 支持</td>
+                </tr>
+                <tr>
+                    <td>async/await</td>
+                    <td class="warn">部分支持</td>
+                    <td class="highlight">✓ 支持</td>
+                </tr>
+                <tr>
+                    <td>适用场景</td>
+                    <td>简单脚本/教学</td>
+                    <td>数据科学/完整应用</td>
+                </tr>
+                <tr>
+                    <td>CDN</td>
+                    <td colspan="2" style="text-align: center;">jsDelivr (cdn.jsdelivr.net)</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</body>
+</html>

@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PyScript 2024 终端</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css">
+    <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #0d1117;
+            color: #c9d1d9;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+        }
+        .header { text-align: center; margin-bottom: 20px; }
+        .header h1 { color: #58a6ff; margin-bottom: 8px; }
+        .header .badge {
+            display: inline-block;
+            background: rgba(88, 166, 255, 0.2);
+            color: #58a6ff;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.9em;
+        }
+        .back-link { position: absolute; top: 20px; left: 20px; color: #8b949e; text-decoration: none; }
+        .back-link:hover { color: #58a6ff; }
+        #terminal-container {
+            flex: 1;
+            background: #0d0d0d;
+            border: 2px solid #58a6ff;
+            border-radius: 8px;
+            padding: 4px;
+            overflow: hidden;
+            min-height: 400px;
+            max-height: 70vh;
+        }
+        #loading { text-align: center; color: #58a6ff; padding: 20px; }
+    </style>
+</head>
+<body>
+    <a href="index.html" class="back-link">← 返回首页</a>
+
+    <div class="header">
+        <h1>⚡ PyScript 2024 终端</h1>
+        <span class="badge">现代轻量 · 微内核架构 · Pyodide 引擎</span>
+    </div>
+
+    <div id="terminal-container">
+        <div id="loading">正在加载 Pyodide...</div>
+        <div id="terminal" style="display:none;"></div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/pyodide@0.27.2/pyodide.js"></script>
+    <script type="module">
+        const term = new Terminal({
+            cursorBlink: true,
+            fontSize: 14,
+            fontFamily: '"Courier New", monospace',
+            theme: {
+                background: '#0d0d0d',
+                foreground: '#c9d1d9',
+                cursor: '#58a6ff',
+            },
+        });
+
+        const fitAddon = new FitAddon.FitAddon();
+        term.loadAddon(fitAddon);
+
+        let buffer = '';
+        let promptStr = '>>> ';
+        let contPrompt = '... ';
+        let history = [];
+        let histIdx = -1;
+        let multiline = false;
+
+        function writePrompt() {
+            const p = multiline ? contPrompt : promptStr;
+            term.write(p);
+        }
+
+        async function executeLine(code) {
+            if (!code.trim()) return;
+            history.push(code);
+            histIdx = history.length;
+
+            try {
+                await pyodide.runPythonAsync(code);
+            } catch (e) {
+                term.writeln('\r\n\x1b[31m' + e + '\x1b[0m');
+            }
+        }
+
+        term.onKey(async (e) => {
+            const key = e.key;
+            const domEvent = e.domEvent;
+
+            if (domEvent.ctrlKey && key === 'c') {
+                term.writeln('^C');
+                buffer = '';
+                multiline = false;
+                writePrompt();
+                return;
+            }
+            if (domEvent.ctrlKey && key === 'l') {
+                term.clear();
+                writePrompt();
+                return;
+            }
+            if (domEvent.key === 'Enter') {
+                term.writeln('');
+                const code = buffer;
+                buffer = '';
+
+                const trimmed = code.trimEnd();
+                if (trimmed.endsWith(':') || multiline) {
+                    if (trimmed === '' && multiline) {
+                        const fullCode = history.pop();
+                        await executeLine(fullCode);
+                        multiline = false;
+                    } else {
+                        multiline = true;
+                        if (history.length > 0) {
+                            const prev = history[history.length - 1];
+                            history[history.length - 1] = prev + '\n' + code;
+                        }
+                    }
+                    writePrompt();
+                    return;
+                }
+
+                await executeLine(code);
+                multiline = false;
+                writePrompt();
+                return;
+            }
+            if (domEvent.key === 'Backspace') {
+                if (buffer.length > 0) {
+                    buffer = buffer.slice(0, -1);
+                    term.write('\r\x1b[K');
+                    writePrompt();
+                    term.write(buffer);
+                }
+                return;
+            }
+            if (domEvent.key === 'ArrowUp') {
+                if (history.length > 0 && histIdx > 0) {
+                    histIdx--;
+                    term.write('\r\x1b[K');
+                    writePrompt();
+                    buffer = history[histIdx];
+                    term.write(buffer);
+                }
+                return;
+            }
+            if (domEvent.key === 'ArrowDown') {
+                const p = multiline ? contPrompt : promptStr;
+                if (histIdx < history.length - 1) {
+                    histIdx++;
+                    term.write('\r\x1b[K' + p);
+                    buffer = history[histIdx];
+                    term.write(buffer);
+                } else {
+                    histIdx = history.length;
+                    term.write('\r\x1b[K' + p);
+                    buffer = '';
+                }
+                return;
+            }
+
+            if (key && !domEvent.ctrlKey && !domEvent.altKey && !domEvent.metaKey) {
+                buffer += key;
+                term.write(key);
+            }
+        });
+
+        let pyodide = null;
+
+        async function init() {
+            try {
+                pyodide = await loadPyodide({
+                    stdout: (line) => term.writeln(line),
+                    stderr: (line) => term.writeln('\x1b[31m' + line + '\x1b[0m'),
+                });
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('terminal').style.display = 'block';
+                term.open(document.getElementById('terminal'));
+                fitAddon.fit();
+
+                term.writeln('\x1b[38;5;75m⚡ PyScript 2024 终端已就绪!\x1b[0m');
+                term.writeln('输入 Python 代码并按 Enter 执行');
+                term.writeln('');
+                writePrompt();
+
+                window.addEventListener('resize', () => fitAddon.fit());
+            } catch (e) {
+                document.getElementById('loading').innerHTML =
+                    '<span style="color:#f85149">加载失败: ' + e.message + '</span>';
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>
